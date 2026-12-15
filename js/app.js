@@ -46,8 +46,9 @@
 
   function numeroFoto(i) {
     const nome = S.d.fotos[i][0];
-    const m = String(nome).match(/(\d+)\D*$/);
-    return m ? m[1] : String(i + 1);
+    // "Casamento-Ana-0012" → "0012"; nomes sem numeração final longa (ex.: "GZ9A7028-2") aparecem inteiros
+    const m = String(nome).match(/(\d{3,})$/);
+    return m ? m[1] : String(nome);
   }
   function urlThumb(id) { return EH_DEMO ? DEMO.thumb(id) : 'https://lh3.googleusercontent.com/d/' + id + '=w480'; }
   function urlGrande(id) { return EH_DEMO ? DEMO.grande(id) : 'https://lh3.googleusercontent.com/d/' + id + '=w1600'; }
