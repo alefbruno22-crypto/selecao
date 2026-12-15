@@ -176,7 +176,11 @@
     d.produtos.forEach((p) => {
       ul.appendChild(el('li', null, [
         el('span', { class: 'ponto', style: 'background:' + CORES[p.i % 4] }),
-        el('span', { class: 'li-nome' }, [p.nome, p.preco > 0 ? el('small', { text: 'foto extra: ' + moeda(p.preco) + ' cada' }) : null]),
+        el('span', { class: 'li-nome' }, [
+          p.nome,
+          p.info ? el('small', { class: 'li-info', text: p.info }) : null,
+          p.preco > 0 ? el('small', { text: (p.limite === 1 ? 'extra: ' : 'foto extra: ') + moeda(p.preco) + ' cada' }) : null,
+        ]),
         el('span', { class: 'li-qtd', text: plural(p.limite, 'foto', 'fotos') }),
       ]));
     });
@@ -250,6 +254,9 @@
       c.setAttribute('aria-selected', on ? 'true' : 'false');
     });
     document.documentElement.style.setProperty('--cor-ativa', CORES[pi % 4]);
+    const info = (prod(pi) || {}).info || '';
+    $('info-produto').textContent = info;
+    $('info-produto').hidden = !info;
     atualizarTudo();
     if (!silencioso && S.filtro === 'escolhidas') window.scrollTo(0, 0);
   }

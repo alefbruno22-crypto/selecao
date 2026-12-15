@@ -156,6 +156,8 @@ img { display: block; }
 .chip.ativo b { color: rgba(255,255,255,.75); }
 .produtos.unico .chip { pointer-events: none; }
 
+.info-produto { margin: 8px 0 0; font-size: 13px; line-height: 1.4; color: var(--tinta-2); }
+.li-nome .li-info { color: rgba(255,255,255,.82); line-height: 1.4; margin-top: 3px; }
 .filtros { display: flex; gap: 18px; margin-top: 10px; }
 .filtro {
   background: none; border: 0; padding: 4px 0;
