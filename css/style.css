@@ -226,6 +226,7 @@ main { padding: 4px 4px calc(120px + var(--seguro-baixo)); }
 
 .lightbox {
   position: fixed; inset: 0; z-index: 50;
+  height: 100vh; height: 100dvh; /* no celular, desconta a barra do navegador */
   background: #0d0c0c; color: #fff;
   display: flex; flex-direction: column;
 }
@@ -235,8 +236,9 @@ main { padding: 4px 4px calc(120px + var(--seguro-baixo)); }
   font-size: 13px; color: rgba(255,255,255,.75); font-variant-numeric: tabular-nums;
 }
 .lb-fechar { width: 46px; height: 46px; border: 0; background: none; color: #fff; font-size: 22px; }
-.lb-palco { flex: 1; min-height: 0; position: relative; display: grid; place-items: center; touch-action: pan-y pinch-zoom; }
-.lb-palco img { max-width: 100%; max-height: 100%; object-fit: contain; user-select: none; -webkit-user-drag: none; filter: blur(2px); transition: filter .3s ease; }
+.lb-palco { flex: 1; min-height: 0; position: relative; overflow: hidden; touch-action: pan-y pinch-zoom; }
+/* a foto ocupa exatamente o espaço entre o topo e os botões, sempre inteira (contain) */
+.lb-palco img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; user-select: none; -webkit-user-drag: none; filter: blur(2px); transition: filter .3s ease; }
 .lb-palco img.pronta { filter: none; }
 .lb-seta {
   position: absolute; top: 50%; transform: translateY(-50%);
