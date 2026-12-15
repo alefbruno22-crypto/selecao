@@ -40,6 +40,12 @@
     (filhos || []).forEach((f) => f && e.appendChild(typeof f === 'string' ? document.createTextNode(f) : f));
     return e;
   }
+  // localStorage pode estar bloqueado (modo privado, navegador de dentro de apps): nunca deixa travar
+  const ls = {
+    get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* sem armazenamento */ } },
+    del(k) { try { localStorage.removeItem(k); } catch (e) { /* idem */ } },
+  };
   const moeda = (v) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
   const plural = (n, um, varios) => n + ' ' + (n === 1 ? um : varios);
   const dormir = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -60,8 +66,13 @@
   function dataCurta(ms) {
     return new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: TZ }).format(ms);
   }
+  // dias de calendário (horário de Brasília) entre hoje e o dia do prazo: 0 = hoje é o último dia
+  function chaveDia(ms) {
+    const p = new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: TZ }).format(ms).split('-');
+    return Date.UTC(+p[0], +p[1] - 1, +p[2]);
+  }
   function diasRestantes() {
-    return Math.ceil((S.d.prazo - Date.now()) / DIA);
+    return Math.round((chaveDia(S.d.prazo) - chaveDia(Date.now())) / DIA);
   }
 
   let toastTimer;
@@ -87,6 +98,16 @@
       const b = el('button', { class: 'botao botao-linha', style: 'margin-top:20px', text: 'Tentar de novo' });
       b.onclick = () => location.reload();
       p.appendChild(b);
+    }
+    // em qualquer erro, um jeito de falar com o estúdio
+    const wa = String(CFG.WHATSAPP || '').replace(/\D/g, '');
+    if (wa) {
+      p.appendChild(el('br'));
+      p.appendChild(el('a', {
+        class: 'botao', style: 'margin-top:14px', target: '_blank', rel: 'noopener',
+        href: 'https://wa.me/' + wa + '?text=' + encodeURIComponent('Olá! Não consegui abrir o link das fotos: ' + location.href),
+        text: 'Falar com a InFoccus no WhatsApp',
+      }));
     }
   }
 
@@ -118,11 +139,11 @@
     S.somenteLeitura = d.status === 'Finalizado' || d.encerrado;
     aplicarServidor(d.sel);
     if (!S.somenteLeitura) {
-      try { S.fila = JSON.parse(localStorage.getItem(LS_FILA) || '[]'); } catch (e) { S.fila = []; }
+      try { S.fila = JSON.parse(ls.get(LS_FILA) || '[]'); } catch (e) { S.fila = []; }
       aplicarFila();
       if (S.fila.length) agendarEnvio(300);
     }
-    const ativoSalvo = Number(localStorage.getItem(LS_ATIVO));
+    const ativoSalvo = Number(ls.get(LS_ATIVO));
     S.ativo = prod(ativoSalvo) ? ativoSalvo : d.produtos[0].i;
 
     document.title = 'Escolha suas fotos · ' + d.cliente;
@@ -141,10 +162,11 @@
     img.onload = () => { $('inicio-fundo').style.backgroundImage = 'url("' + img.src + '")'; $('inicio-fundo').classList.add('pronto'); };
     img.src = urlGrande(capa);
 
-    $('prazo-data').textContent = 'até ' + dataLonga(d.prazo);
+    $('prazo-data').textContent = 'até ' + dataLonga(d.prazo) + ', às 23h59';
     const dias = diasRestantes();
     const faltam = $('prazo-faltam');
-    if (dias <= 1) faltam.textContent = 'Hoje é o último dia!';
+    if (dias <= 0) faltam.textContent = 'Hoje é o último dia!';
+    else if (dias === 1) faltam.textContent = 'Amanhã é o último dia';
     else faltam.textContent = 'faltam ' + dias + ' dias';
     $('prazo-bloco').classList.toggle('urgente', dias <= 3);
 
@@ -154,10 +176,20 @@
     d.produtos.forEach((p) => {
       ul.appendChild(el('li', null, [
         el('span', { class: 'ponto', style: 'background:' + CORES[p.i % 4] }),
-        el('span', { class: 'li-nome', text: p.nome }),
+        el('span', { class: 'li-nome' }, [p.nome, p.preco > 0 ? el('small', { text: 'foto extra: ' + moeda(p.preco) + ' cada' }) : null]),
         el('span', { class: 'li-qtd', text: plural(p.limite, 'foto', 'fotos') }),
       ]));
     });
+
+    // como funciona — escrito para quem nunca usou
+    const passos = ['Toque no círculo ◯ no canto da foto para escolher. Tocando na foto, ela abre grande.'];
+    if (d.produtos.length > 1) passos.push('Primeiro escolha as fotos de ' + d.produtos[0].nome + '. Depois toque no nome do próximo (' +
+      d.produtos.slice(1).map((p) => p.nome).join(', ') + ') lá em cima para escolher as fotos dele.');
+    passos.push('Pode escolher menos fotos que o pacote' + (d.produtos.some((p) => p.preco > 0) ? '; passar do pacote tem custo por foto extra.' : '.'));
+    passos.push('Quem tiver este link também pode escolher e desmarcar — combinem entre vocês.');
+    const ol = $('inicio-passos');
+    ol.textContent = '';
+    passos.forEach((t) => ol.appendChild(el('li', { text: t })));
     const n = totalEscolhidas();
     $('btn-comecar').textContent = n ? 'Continuar escolhendo' : 'Começar a escolher';
     $('inicio-dica').textContent = n
@@ -184,6 +216,9 @@
       cont.appendChild(b);
     });
     if (d.produtos.length === 1) cont.classList.add('unico');
+    $('topo-ajuda').textContent = d.produtos.length > 1
+      ? 'Escolhendo para (toque no nome para trocar):'
+      : 'Escolhendo para:';
 
     const grade = $('grade');
     grade.textContent = '';
@@ -208,7 +243,7 @@
 
   function trocarProduto(pi, silencioso) {
     S.ativo = pi;
-    localStorage.setItem(LS_ATIVO, String(pi));
+    ls.set(LS_ATIVO, String(pi));
     document.querySelectorAll('.chip').forEach((c) => {
       const on = Number(c.dataset.p) === pi;
       c.classList.toggle('ativo', on);
@@ -247,8 +282,9 @@
     det.classList.toggle('extra', ex > 0);
     if (ex > 0) det.textContent = plural(ex, 'foto extra', 'fotos extras') + ' · ' + moeda(ex * p.preco);
     else if (n === p.limite) det.textContent = 'Completo ✓';
-    else det.textContent = 'Faltam ' + plural(p.limite - n, 'foto', 'fotos');
-    $('f-escolhidas').textContent = 'Escolhidas (' + n + ')';
+    else det.textContent = 'Ainda pode escolher ' + plural(p.limite - n, 'foto', 'fotos') +
+      (p.preco > 0 ? ' · depois: ' + moeda(p.preco) + ' cada' : '');
+    $('f-escolhidas').textContent = (S.d.produtos.length > 1 ? 'Escolhidas · ' + p.nome : 'Escolhidas') + ' (' + n + ')';
     $('f-todas').textContent = 'Todas (' + S.d.fotos.length + ')';
   }
 
@@ -309,7 +345,7 @@
     });
   }
   function guardarFila() {
-    try { localStorage.setItem(LS_FILA, JSON.stringify(S.fila)); } catch (e) { /* cheio */ }
+    ls.set(LS_FILA, JSON.stringify(S.fila));
   }
   function compactar(fila) {
     const m = new Map();
@@ -333,8 +369,9 @@
     if (S.enviando) return agendarEnvio(800);
     if (!S.fila.length) return estadoSalvo('salvo');
     S.enviando = true;
-    const n = S.fila.length;
-    const lote = compactar(S.fila).slice(0, 500);
+    // manda no máximo 500 operações por vez e só tira da fila as que foram enviadas
+    const n = Math.min(S.fila.length, 500);
+    const lote = compactar(S.fila.slice(0, n));
     try {
       let r;
       if (EH_DEMO) {
@@ -353,7 +390,7 @@
       } else {
         const resp = await fetch(CFG.API_URL, {
           method: 'POST',
-          body: JSON.stringify({ a: 'ops', t: T, ops: lote, por: localStorage.getItem(LS_NOME) || '' }),
+          body: JSON.stringify({ a: 'ops', t: T, ops: lote, por: ls.get(LS_NOME) || '' }),
         });
         r = await resp.json();
       }
@@ -506,7 +543,12 @@
     box.textContent = '';
     S.d.produtos.forEach((p) => box.appendChild(blocoProduto(p, true)));
     caixaExtras($('revisao-extras'));
-    $('campo-nome').value = localStorage.getItem(LS_NOME) || '';
+    const vx = totalExtras();
+    $('confirmo-texto').textContent = 'Confirmo minha escolha' +
+      (vx ? ', incluindo as fotos extras (' + moeda(vx) + ')' : '') +
+      '. Depois de finalizar, para mudar alguma foto preciso falar com a InFoccus.';
+    $('campo-confirmo').checked = false;
+    $('campo-nome').value = ls.get(LS_NOME) || '';
     $('finalizar-erro').textContent = '';
     mostrar('revisao');
   }
@@ -518,7 +560,7 @@
     if (!nome) { erro.textContent = 'Digite seu nome.'; return; }
     if (!$('campo-confirmo').checked) { erro.textContent = 'Marque a confirmação.'; return; }
     if (!totalEscolhidas()) { erro.textContent = 'Você ainda não escolheu nenhuma foto.'; return; }
-    localStorage.setItem(LS_NOME, nome);
+    ls.set(LS_NOME, nome);
     const btn = $('btn-finalizar');
     btn.disabled = true;
     btn.textContent = 'Enviando…';
@@ -536,12 +578,13 @@
         r = await resp.json();
       }
       if (!r.ok) throw new Error(r.erro || 'Não foi possível finalizar.');
+      // r.jaFinalizado: a escolha já tinha sido enviada (internet caiu na resposta, ou outra pessoa finalizou)
       if (r.sel) { aplicarServidor(r.sel); }
       S.d.status = 'Finalizado';
       S.d.finalizadoEm = r.finalizadoEm;
-      S.d.por = nome;
+      S.d.por = r.jaFinalizado ? (r.por || '') : nome;
       S.somenteLeitura = true;
-      localStorage.removeItem(LS_FILA);
+      ls.del(LS_FILA);
       montarGaleria();
       mostrarFim('final', true);
     } catch (e) {
@@ -563,7 +606,8 @@
       selo.className = 'selo';
       $('fim-titulo').textContent = agora ? 'Escolha enviada!' : 'Sua escolha está com a gente';
       $('fim-texto').textContent = 'Finalizada em ' + dataCurta(d.finalizadoEm || Date.now()) + (d.por ? ' por ' + d.por : '') +
-        '. A InFoccus já recebeu a lista. Obrigado!';
+        '. A InFoccus já recebeu a lista automaticamente — não precisa fazer mais nada. Obrigado!';
+      $('btn-whatsapp').textContent = 'Mandar mensagem para a InFoccus (opcional)';
       d.produtos.forEach((p) => resumo.appendChild(blocoProduto(p, false)));
       caixaExtras($('fim-extras'));
       const partes = d.produtos.filter((p) => qtd(p.i)).map((p) => p.nome + ': ' + plural(qtd(p.i), 'foto', 'fotos'));
@@ -575,6 +619,7 @@
       $('fim-titulo').textContent = 'O prazo para escolher terminou';
       $('fim-texto').textContent = 'O prazo era ' + dataLonga(d.prazo) + '. Fale com a InFoccus para combinar a sua escolha.';
       $('fim-extras').hidden = true;
+      $('btn-whatsapp').textContent = 'Falar com a InFoccus no WhatsApp';
       msgWa = 'Olá! Aqui é ' + d.cliente + '. O prazo para escolher as fotos terminou, podemos combinar?';
     }
     const wa = $('btn-whatsapp');

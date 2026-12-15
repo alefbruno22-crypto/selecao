@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=4">
+  <link rel="stylesheet" href="css/style.css?v=5">
 </head>
 <body>
 
@@ -40,6 +40,11 @@
         <ul id="inicio-produtos"></ul>
       </div>
 
+      <div class="inicio-lista inicio-como">
+        <p class="inicio-lista-titulo">Como funciona</p>
+        <ol id="inicio-passos"></ol>
+      </div>
+
       <button class="botao botao-claro" id="btn-comecar">Começar a escolher</button>
       <p class="inicio-dica" id="inicio-dica"></p>
     </div>
@@ -53,7 +58,7 @@
         <span class="pilula-prazo" id="pilula-prazo"></span>
         <span class="salvo" id="salvo" aria-live="polite"></span>
       </div>
-      <p class="topo-ajuda">Escolhendo para:</p>
+      <p class="topo-ajuda" id="topo-ajuda">Escolhendo para:</p>
       <div class="produtos" id="produtos" role="tablist"></div>
       <div class="filtros">
         <button class="filtro ativo" data-filtro="todas" id="f-todas">Todas</button>
@@ -100,7 +105,7 @@
       <form id="form-finalizar" class="form-finalizar">
         <label for="campo-nome">Seu nome</label>
         <input id="campo-nome" maxlength="60" autocomplete="name" required>
-        <label class="confirmo"><input type="checkbox" id="campo-confirmo" required> Confirmo minha escolha. Depois de finalizar, para mudar alguma foto preciso falar com a InFoccus.</label>
+        <label class="confirmo"><input type="checkbox" id="campo-confirmo" required> <span id="confirmo-texto">Confirmo minha escolha. Depois de finalizar, para mudar alguma foto preciso falar com a InFoccus.</span></label>
         <button class="botao" id="btn-finalizar" type="submit">Finalizar escolha</button>
         <p class="erro" id="finalizar-erro" role="alert"></p>
       </form>
@@ -125,8 +130,8 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="js/config.js?v=4"></script>
-  <script src="js/demo.js?v=4"></script>
-  <script src="js/app.js?v=4"></script>
+  <script src="js/config.js?v=5"></script>
+  <script src="js/demo.js?v=5"></script>
+  <script src="js/app.js?v=5"></script>
 </body>
 </html>

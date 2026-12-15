@@ -111,6 +111,10 @@ img { display: block; }
 .ponto { width: 10px; height: 10px; border-radius: 50%; flex: none; }
 .li-nome { flex: 1; font-weight: 500; }
 .li-qtd { color: rgba(255,255,255,.8); font-variant-numeric: tabular-nums; }
+.li-nome small { display: block; font-weight: 400; font-size: 12px; color: rgba(255,255,255,.65); margin-top: 2px; }
+.inicio-como ol { margin: 0; padding: 0 0 0 20px; font-size: 14px; line-height: 1.45; color: rgba(255,255,255,.88); }
+.inicio-como li { padding: 3px 0; }
+.inicio-como li::marker { color: rgba(255,255,255,.6); }
 #btn-comecar { margin-top: auto; width: 100%; min-height: 54px; font-size: 16px; animation: sobe .7s ease both .55s; }
 .inicio-dica { margin: -8px 0 0; text-align: center; font-size: 13px; color: rgba(255,255,255,.7); }
 
