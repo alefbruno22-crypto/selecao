@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#151413">
+  <title>Escolha suas fotos · InFoccus</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+  <!-- Carregando / erro -->
+  <section id="tela-carregando" class="tela tela-centro">
+    <img class="logo" src="img/logo-caramelo.png" alt="InFoccus fotografia" width="846" height="280">
+    <p id="carregando-msg" class="sutil">Abrindo suas fotos…</p>
+  </section>
+
+  <!-- Boas-vindas: o PRAZO vem primeiro -->
+  <section id="tela-inicio" class="tela" hidden>
+    <div class="inicio-fundo" id="inicio-fundo" aria-hidden="true"></div>
+    <div class="inicio-conteudo">
+      <img class="logo logo-inicio" src="img/logo-branca.png" alt="InFoccus fotografia" width="846" height="280">
+
+      <div class="prazo-bloco" id="prazo-bloco">
+        <p class="prazo-rotulo">Prazo para escolher</p>
+        <p class="prazo-data" id="prazo-data"></p>
+        <p class="prazo-faltam" id="prazo-faltam"></p>
+      </div>
+
+      <h1 class="inicio-titulo">Olá, <span id="inicio-nome"></span></h1>
+      <p class="inicio-texto">Suas fotos estão prontas. Escolha com calma: tudo fica salvo sozinho, e você pode voltar quantas vezes quiser até o prazo.</p>
+
+      <div class="inicio-lista">
+        <p class="inicio-lista-titulo">Você vai escolher</p>
+        <ul id="inicio-produtos"></ul>
+      </div>
+
+      <button class="botao botao-claro" id="btn-comecar">Começar a escolher</button>
+      <p class="inicio-dica" id="inicio-dica"></p>
+    </div>
+  </section>
+
+  <!-- Galeria -->
+  <section id="tela-galeria" class="tela" hidden>
+    <header class="topo">
+      <div class="topo-linha">
+        <button class="logo-botao" id="btn-voltar-inicio" aria-label="Voltar ao início"><img src="img/logo-caramelo.png" alt="InFoccus" width="846" height="280"></button>
+        <span class="pilula-prazo" id="pilula-prazo"></span>
+        <span class="salvo" id="salvo" aria-live="polite"></span>
+      </div>
+      <p class="topo-ajuda">Escolhendo para:</p>
+      <div class="produtos" id="produtos" role="tablist"></div>
+      <div class="filtros">
+        <button class="filtro ativo" data-filtro="todas" id="f-todas">Todas</button>
+        <button class="filtro" data-filtro="escolhidas" id="f-escolhidas">Escolhidas</button>
+      </div>
+    </header>
+
+    <main>
+      <div class="grade" id="grade"></div>
+      <p class="vazio" id="vazio" hidden>Nenhuma foto escolhida aqui ainda. Toque em <b>Todas</b> para ver a galeria.</p>
+    </main>
+
+    <footer class="barra" id="barra">
+      <div class="barra-info">
+        <p class="barra-produto" id="barra-produto"></p>
+        <div class="progresso"><span id="barra-progresso"></span></div>
+        <p class="barra-detalhe" id="barra-detalhe"></p>
+      </div>
+      <button class="botao" id="btn-revisar">Revisar e finalizar</button>
+    </footer>
+  </section>
+
+  <!-- Foto ampliada -->
+  <div class="lightbox" id="lightbox" hidden role="dialog" aria-modal="true" aria-label="Foto ampliada">
+    <div class="lb-topo">
+      <span id="lb-numero"></span>
+      <button class="lb-fechar" id="lb-fechar" aria-label="Fechar">✕</button>
+    </div>
+    <div class="lb-palco" id="lb-palco">
+      <button class="lb-seta lb-ant" id="lb-ant" aria-label="Foto anterior">‹</button>
+      <img id="lb-img" alt="">
+      <button class="lb-seta lb-prox" id="lb-prox" aria-label="Próxima foto">›</button>
+    </div>
+    <div class="lb-acoes" id="lb-acoes"></div>
+  </div>
+
+  <!-- Revisão -->
+  <section id="tela-revisao" class="tela tela-papel" hidden>
+    <div class="papel">
+      <button class="link-voltar" id="btn-voltar-galeria">‹ Voltar para as fotos</button>
+      <h2 class="titulo">Confira sua escolha</h2>
+      <div id="revisao-produtos"></div>
+      <div class="total-extras" id="revisao-extras" hidden></div>
+      <form id="form-finalizar" class="form-finalizar">
+        <label for="campo-nome">Seu nome</label>
+        <input id="campo-nome" maxlength="60" autocomplete="name" required>
+        <label class="confirmo"><input type="checkbox" id="campo-confirmo" required> Confirmo minha escolha. Depois de finalizar, para mudar alguma foto preciso falar com a InFoccus.</label>
+        <button class="botao" id="btn-finalizar" type="submit">Finalizar escolha</button>
+        <p class="erro" id="finalizar-erro" role="alert"></p>
+      </form>
+    </div>
+  </section>
+
+  <!-- Concluído / encerrado -->
+  <section id="tela-fim" class="tela tela-papel" hidden>
+    <div class="papel">
+      <img class="logo" src="img/logo-caramelo.png" alt="InFoccus fotografia" width="846" height="280">
+      <div class="selo" id="fim-selo">✓</div>
+      <h2 class="titulo" id="fim-titulo"></h2>
+      <p class="sutil" id="fim-texto"></p>
+      <div class="total-extras" id="fim-extras" hidden></div>
+      <div class="fim-botoes">
+        <a class="botao" id="btn-whatsapp" target="_blank" rel="noopener">Avisar no WhatsApp</a>
+        <button class="botao botao-linha" id="btn-ver-fotos">Ver as fotos</button>
+      </div>
+      <div id="fim-resumo"></div>
+    </div>
+  </section>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="js/config.js"></script>
+  <script src="js/demo.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
