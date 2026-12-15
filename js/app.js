@@ -257,6 +257,7 @@
     const info = (prod(pi) || {}).info || '';
     $('info-produto').textContent = info;
     $('info-produto').hidden = !info;
+    $('info-produto').classList.remove('aberta');
     atualizarTudo();
     if (!silencioso && S.filtro === 'escolhidas') window.scrollTo(0, 0);
   }
@@ -291,7 +292,9 @@
     else if (n === p.limite) det.textContent = 'Completo ✓';
     else det.textContent = 'Ainda pode escolher ' + plural(p.limite - n, 'foto', 'fotos') +
       (p.preco > 0 ? ' · depois: ' + moeda(p.preco) + ' cada' : '');
-    $('f-escolhidas').textContent = (S.d.produtos.length > 1 ? 'Escolhidas · ' + p.nome : 'Escolhidas') + ' (' + n + ')';
+    // nome curto do produto ("Álbum Plus 40x30 (20 páginas)" → "Álbum") para caber numa linha
+    const curto = String(p.nome).split(/\s+/)[0];
+    $('f-escolhidas').textContent = (S.d.produtos.length > 1 ? 'Escolhidas · ' + curto : 'Escolhidas') + ' (' + n + ')';
     $('f-todas').textContent = 'Todas (' + S.d.fotos.length + ')';
   }
 
@@ -638,6 +641,7 @@
   /* ───────────── eventos ───────────── */
 
   $('btn-comecar').onclick = () => { mostrar('galeria'); };
+  $('info-produto').onclick = () => $('info-produto').classList.toggle('aberta');
   $('btn-voltar-inicio').onclick = () => { montarInicio(); mostrar('inicio'); };
   $('btn-revisar').onclick = abrirRevisao;
   $('btn-voltar-galeria').onclick = () => mostrar('galeria');
