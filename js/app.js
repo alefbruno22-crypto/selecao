@@ -157,10 +157,7 @@
 
   function montarInicio() {
     const d = S.d;
-    const capa = d.fotos[Math.min(d.fotos.length - 1, Math.floor(d.fotos.length * 0.1))][1];
-    const img = new Image();
-    img.onload = () => { $('inicio-fundo').style.backgroundImage = 'url("' + img.src + '")'; $('inicio-fundo').classList.add('pronto'); };
-    img.src = urlGrande(capa);
+    iniciarFundo();
 
     $('prazo-data').textContent = 'até ' + dataLonga(d.prazo) + ', às 23h59';
     const dias = diasRestantes();
@@ -201,7 +198,44 @@
       : plural(d.fotos.length, 'foto', 'fotos') + ' esperando por você.';
   }
 
+  /* Fundo da tela inicial: uma foto aleatória da galeria, trocando sozinha
+     a cada ~6 s com fade suave (duas camadas que se revezam). */
+  function iniciarFundo() {
+    const fotos = S.d.fotos;
+    const camadas = [$('inicio-fundo'), $('inicio-fundo-2')];
+    const reduzir = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let vez = 0, ultima = -1;
+    const sortear = () => {
+      if (fotos.length < 2) return 0;
+      let i;
+      do { i = Math.floor(Math.random() * fotos.length); } while (i === ultima);
+      return (ultima = i);
+    };
+    const trocar = () => {
+      if ($('tela-inicio').hidden) return; // só troca enquanto a tela inicial está aberta
+      const img = new Image();
+      img.onload = () => {
+        const nova = camadas[vez], velha = camadas[1 - vez];
+        nova.style.backgroundImage = 'url("' + img.src + '")';
+        nova.classList.remove('pronto');
+        void nova.offsetWidth; // reinicia o zoom lento
+        nova.classList.add('pronto');
+        velha.classList.remove('pronto');
+        vez = 1 - vez;
+      };
+      img.src = urlGrande(fotos[sortear()][1]);
+    };
+    trocar();
+    if (!reduzir && fotos.length > 1) setInterval(trocar, 6500);
+  }
+
   /* ───────────── galeria ───────────── */
+
+  // seções = subpastas do Drive ("Making Off", "Cerimônia"...); [] se a galeria não tem pastas
+  function secoes() {
+    const s = (S.d.secoes || []).filter((x) => x && x.i < S.d.fotos.length);
+    return s.length > 1 ? s.map((x, k) => ({ nome: x.n, ini: x.i, fim: k + 1 < s.length ? s[k + 1].i : S.d.fotos.length })) : [];
+  }
 
   function montarGaleria() {
     const d = S.d;
@@ -228,7 +262,18 @@
     grade.textContent = '';
     grade.classList.toggle('leitura', S.somenteLeitura);
     const frag = document.createDocumentFragment();
+    S.secoes = secoes();
+    const inicioDe = {};
+    S.secoes.forEach((s, k) => { inicioDe[s.ini] = k; });
     S.tiles = d.fotos.map((f, i) => {
+      if (inicioDe[i] != null) {
+        const s = S.secoes[inicioDe[i]];
+        s.el = el('h2', { class: 'secao', id: 'secao-' + inicioDe[i] }, [
+          el('span', { text: s.nome }),
+          el('small', { text: plural(s.fim - s.ini, 'foto', 'fotos') }),
+        ]);
+        frag.appendChild(s.el);
+      }
       const num = numeroFoto(i);
       const fig = el('figure', { class: 'foto', 'data-i': i }, [
         el('img', { loading: 'lazy', decoding: 'async', alt: 'Foto ' + num, src: urlThumb(f[1]) }),
@@ -240,6 +285,34 @@
       return fig;
     });
     grade.appendChild(frag);
+
+    // atalho "Pasta: ..." ao lado dos filtros; acompanha a rolagem
+    const sel = $('ir-pasta');
+    sel.textContent = '';
+    sel.hidden = !S.secoes.length;
+    S.secoes.forEach((s, k) => sel.appendChild(el('option', { value: k, text: s.nome })));
+    sel.onchange = () => {
+      const s = S.secoes[Number(sel.value)];
+      if (S.filtro !== 'todas') trocarFiltro('todas');
+      const alt = document.querySelector('.topo').offsetHeight;
+      // salto direto (rolar suave por centenas de fotos fica lento no celular)
+      window.scrollTo(0, s.el.getBoundingClientRect().top + window.scrollY - alt - 4);
+    };
+    if (S.secoes.length && !S.ouvindoRolagem) {
+      S.ouvindoRolagem = true;
+      let pendente = false;
+      window.addEventListener('scroll', () => {
+        if (pendente || S.filtro !== 'todas' || $('tela-galeria').hidden) return;
+        pendente = true;
+        requestAnimationFrame(() => {
+          pendente = false;
+          const limite = document.querySelector('.topo').offsetHeight + 40;
+          let atual = 0;
+          S.secoes.forEach((s, k) => { if (s.el.getBoundingClientRect().top <= limite) atual = k; });
+          if (sel.value !== String(atual)) sel.value = String(atual);
+        });
+      }, { passive: true });
+    }
 
     $('btn-revisar').textContent = S.somenteLeitura ? 'Ver resumo' : 'Revisar e finalizar';
     trocarProduto(S.ativo, true);
@@ -295,7 +368,8 @@
     // nome curto do produto ("Álbum Plus 40x30 (20 páginas)" → "Álbum") para caber numa linha
     const curto = String(p.nome).split(/\s+/)[0];
     $('f-escolhidas').textContent = (S.d.produtos.length > 1 ? 'Escolhidas · ' + curto : 'Escolhidas') + ' (' + n + ')';
-    $('f-todas').textContent = 'Todas (' + S.d.fotos.length + ')';
+    // com pastas, o espaço vai para o atalho de pasta; o total aparece no título de cada pasta
+    $('f-todas').textContent = (S.secoes && S.secoes.length) ? 'Todas' : 'Todas (' + S.d.fotos.length + ')';
   }
 
   function atualizarTudo() {
@@ -306,6 +380,27 @@
       ? S.d.fotos.map((_, i) => i)
       : Array.from(S.sel[S.ativo]).sort((a, b) => a - b);
     $('vazio').hidden = !(S.filtro === 'escolhidas' && S.visiveis.length === 0);
+    atualizarSecoes();
+  }
+
+  // em "Escolhidas", só mostra o título das pastas que têm foto escolhida
+  function atualizarSecoes() {
+    (S.secoes || []).forEach((s) => {
+      if (S.filtro === 'todas') { s.el.hidden = false; return; }
+      let tem = false;
+      for (let i = s.ini; i < s.fim && !tem; i++) tem = S.sel[S.ativo].has(i);
+      s.el.hidden = !tem;
+    });
+  }
+
+  // pequena animação de confirmação ao escolher (círculo "pula" + anel que expande)
+  function animarEscolha(i, ligar) {
+    const fig = S.tiles[i];
+    fig.classList.remove('pop', 'solta');
+    void fig.offsetWidth;
+    fig.classList.add(ligar ? 'pop' : 'solta');
+    const chip = document.querySelector('.chip.ativo');
+    if (chip && ligar) { chip.classList.remove('pulo'); void chip.offsetWidth; chip.classList.add('pulo'); }
   }
 
   function trocarFiltro(f) {
@@ -335,10 +430,12 @@
     guardarFila();
     agendarEnvio();
     atualizarTile(i);
+    if (pi === S.ativo) animarEscolha(i, ligar);
     atualizarContadores();
     if (S.filtro === 'escolhidas' && !ligar) {
       S.visiveis = Array.from(S.sel[S.ativo]).sort((a, b) => a - b);
       $('vazio').hidden = S.visiveis.length > 0;
+      atualizarSecoes();
     }
     if (S.lb >= 0) desenharAcoesLb();
   }

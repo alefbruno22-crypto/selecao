@@ -23,6 +23,7 @@
         { i: 2, nome: 'Pôster', tipo: 'Pôster', limite: 1, preco: 0, info: 'A foto que vira pôster' },
       ],
       fotos: fotos(1200, 'Casamento-Ana-Joao'),
+      secoes: [{ n: 'Making Off', i: 0 }, { n: 'Cerimônia', i: 300 }, { n: 'Recepção', i: 700 }],
     }),
     'demo-ensaio': Object.assign({}, base, {
       cliente: 'Mariana Souza', trabalho: 'Ensaio', prazo: Date.now() + 2 * dia,

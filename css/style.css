@@ -68,10 +68,12 @@ img { display: block; }
   position: absolute; inset: 0;
   background-size: cover; background-position: center;
   filter: grayscale(1) brightness(.42);
-  transform: scale(1.06);
-  opacity: 0; transition: opacity 1.2s ease, transform 6s ease;
+  transform: scale(1.08);
+  opacity: 0; transition: opacity 1.8s ease;
 }
-.inicio-fundo.pronto { opacity: 1; transform: scale(1); }
+/* foto entra em fade e vai se aproximando devagar (efeito "Ken Burns") */
+.inicio-fundo.pronto { opacity: 1; animation: kenburns 9s ease-out forwards; }
+@keyframes kenburns { from { transform: scale(1.08); } to { transform: scale(1); } }
 .inicio-conteudo {
   position: relative;
   min-height: 100vh; min-height: 100dvh;
@@ -171,6 +173,29 @@ img { display: block; }
   border-bottom: 2px solid transparent;
 }
 .filtro.ativo { color: var(--tinta); font-weight: 600; border-color: var(--tinta); }
+.filtros { align-items: center; }
+.filtro { white-space: nowrap; }
+@media (max-width: 420px) { .filtros { gap: 14px; } .filtro { font-size: 13px; } }
+.ir-pasta {
+  margin-left: auto; max-width: 40%; min-width: 0;
+  font: inherit; font-size: 13px; font-weight: 600; color: var(--tinta);
+  padding: 5px 26px 5px 10px; border: 1.5px solid var(--linha); border-radius: 999px;
+  background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23555' stroke-width='1.8'/%3E%3C/svg%3E") right 10px center/10px no-repeat;
+  -webkit-appearance: none; appearance: none;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.ir-pasta[hidden] { display: none; }
+
+/* título de cada pasta dentro da galeria */
+.secao {
+  grid-column: 1 / -1;
+  display: flex; align-items: baseline; gap: 10px;
+  margin: 22px 6px 8px; font-size: 20px; font-weight: 600; letter-spacing: -.01em;
+}
+.secao:first-child { margin-top: 10px; }
+.secao::after { content: ''; flex: 1; height: 1px; background: var(--linha); align-self: center; }
+.secao small { font-size: 12px; font-weight: 500; color: var(--sutil); }
+.secao[hidden] { display: none; }
 
 main { padding: 4px 4px calc(120px + var(--seguro-baixo)); }
 .grade { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
@@ -216,6 +241,23 @@ main { padding: 4px 4px calc(120px + var(--seguro-baixo)); }
   border-color: var(--cor-ativa);
 }
 .grade.leitura .foto:not(.sel) img { opacity: .55; }
+
+/* animação ao escolher: círculo dá um "pulo", anel de luz expande e a foto respira */
+.foto.sel { transition: box-shadow .25s ease; }
+.foto.pop .check::before { animation: pop .45s cubic-bezier(.3,1.6,.5,1); }
+.foto.pop::after {
+  content: ''; position: absolute; right: 7px; top: 7px; width: 24px; height: 24px;
+  border-radius: 50%; border: 2px solid var(--cor-ativa); pointer-events: none;
+  animation: anel .6s ease-out forwards;
+}
+.foto.pop img { animation: respira .45s ease; }
+.foto.solta .check::before { animation: solta .3s ease; }
+@keyframes pop { 0% { transform: scale(.6); } 60% { transform: scale(1.25); } 100% { transform: scale(1); } }
+@keyframes anel { from { transform: scale(1); opacity: .9; } to { transform: scale(3.2); opacity: 0; } }
+@keyframes respira { 0% { transform: scale(1); } 45% { transform: scale(.86); } 100% { transform: scale(.9); } }
+@keyframes solta { 0% { transform: scale(1); } 50% { transform: scale(.75); } 100% { transform: scale(1); } }
+.chip.pulo b { animation: pulo .4s cubic-bezier(.3,1.6,.5,1); display: inline-block; }
+@keyframes pulo { 50% { transform: scale(1.35); } }
 .vazio { text-align: center; color: var(--sutil); padding: 60px 24px; }
 
 .barra {
