@@ -325,7 +325,7 @@
       d.produtos.slice(1).map((p) => p.nome).join(', ') + ') lá em cima para escolher as fotos dele.');
     passos.push('Pode escolher menos fotos que o pacote' + (d.produtos.some((p) => p.preco > 0) ? '; passar do pacote tem custo por foto extra.' : '.'));
     passos.push('Quem tiver este link também pode escolher e desmarcar — combinem entre vocês.');
-    if (d.protegida) passos.push('Estas são prévias protegidas, com o nome de vocês por cima. As fotos finais vão sem essa marca.');
+    if (d.protegida) passos.push('Estas são prévias protegidas, com marca d\'água por cima. As fotos finais vão sem essa marca.');
     const ol = $('inicio-passos');
     ol.textContent = '';
     passos.forEach((t) => ol.appendChild(el('li', { text: t })));
