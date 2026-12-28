@@ -35,8 +35,9 @@
   const soma = (fotos) => fotos.reduce((n, f) => n + f.bytes, 0);
   const urlFoto = (id, w) => 'https://lh3.googleusercontent.com/d/' + id + '=w' + w;
   const urlReserva = (id, w) => 'https://drive.google.com/thumbnail?id=' + id + '&sz=w' + w;
-  // número que o cliente vê: a ordem na galeria, a partir do zero (o arquivo baixado mantém o nome original)
-  const numero = (f) => String(f.i).padStart(3, '0');
+  // número que o cliente vê: a ordem na galeria, a partir do 1 (o arquivo baixado mantém o nome original)
+  const numero = (f) => String(f.i + 1);
+  const semExt = (n) => n.replace(/\.[^.]+$/, '');
 
   function dataLonga(ms) { return new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'long', timeZone: TZ }).format(ms); }
   function dataCurta(ms) { return new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', timeZone: TZ }).format(ms); }
@@ -164,6 +165,7 @@
       s.fotos.forEach((f) => {
         const fig = el('figure', { class: 'foto', 'data-i': f.i }, [
           el('img', { src: urlFoto(f.id, 480), loading: 'lazy', decoding: 'async', alt: 'Foto ' + numero(f), referrerpolicy: 'no-referrer' }),
+          el('span', { class: 'num', text: numero(f) }),
           el('button', { class: 'check', 'aria-label': 'Escolher a foto ' + numero(f), 'aria-pressed': 'false' }),
         ]);
         S.tiles[f.i] = fig;
@@ -280,7 +282,7 @@
     grande.onerror = () => { if (S.lb === f.i) { img.src = urlReserva(f.id, 1600); img.classList.add('pronta'); } };
     grande.src = urlFoto(f.id, 2048);
     if (S.fotos[f.i + 1]) new Image().src = urlFoto(S.fotos[f.i + 1].id, 2048);
-    $('lb-numero').textContent = 'Foto ' + numero(f);
+    $('lb-numero').textContent = 'Foto ' + numero(f) + '  ·  ' + semExt(f.nome);
     $('lb-ant').disabled = f.i <= 0;
     $('lb-prox').disabled = f.i >= S.fotos.length - 1;
     const on = S.sel.has(f.i), b = $('lb-escolher');

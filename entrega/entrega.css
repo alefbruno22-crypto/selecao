@@ -72,3 +72,6 @@ button:focus-visible, a:focus-visible, select:focus-visible { outline: 3px solid
 .partes .falhou { color: var(--alerta); font-weight: 600; }
 .painel-botoes { display: grid; gap: 10px; }
 .painel-dica { margin: 14px 0 0; font-size: 13px; color: var(--tinta-2); }
+
+/* número pequeno no canto da foto */
+.foto .num { left: 7px; bottom: 6px; font-size: 11px; font-weight: 600; }
