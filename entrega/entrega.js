@@ -591,5 +591,20 @@
   })();
   window.addEventListener('beforeunload', (ev) => { if (S.baixando) { ev.preventDefault(); ev.returnValue = ''; } });
 
+  // o GitHub manda o navegador guardar a página por 10 minutos: confere se saiu versão nova e recarrega sozinha
+  const versaoDe = (html) => (html.match(/entrega\.js\?v=(\d+)/) || [])[1];
+  const minhaVersao = versaoDe([...document.scripts].map((x) => x.src).join(' '));
+  async function conferirVersao() {
+    try {
+      const nova = versaoDe(await (await fetch(location.href, { cache: 'reload' })).text());
+      // só para frente, uma vez por versão, e nunca no meio de um download ou de uma escolha
+      if (!(Number(nova) > Number(minhaVersao)) || S.baixando || S.sel.size || sessionStorage.getItem('entrega-versao') === nova) return;
+      sessionStorage.setItem('entrega-versao', nova);
+      location.reload();
+    } catch (e) { /* sem internet ou navegação privada: fica como está */ }
+  }
+  conferirVersao();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) conferirVersao(); });
+
   iniciar();
 })();
