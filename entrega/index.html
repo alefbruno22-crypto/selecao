@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <!-- Segurança: só roda scripts deste site e só conversa com o Google (fotos e planilha) -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://*.googleusercontent.com https://drive.google.com; connect-src 'self' https://script.google.com https://*.googleusercontent.com https://drive.usercontent.google.com; frame-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="theme-color" content="#1a1613">
+  <title>Suas fotos · InFoccus</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../css/style.css?v=12">
+  <link rel="stylesheet" href="entrega.css?v=1">
+</head>
+<body>
+
+  <!-- Carregando / erro / vencida -->
+  <section id="tela-carregando" class="tela tela-centro">
+    <img class="logo" src="../img/logo-caramelo.png" alt="InFoccus fotografia" width="846" height="280">
+    <h1 class="titulo" id="aviso-titulo" hidden></h1>
+    <p id="aviso-texto" class="sutil">Abrindo suas fotos…</p>
+    <div class="aviso-botoes" id="aviso-botoes"></div>
+  </section>
+
+  <!-- Capa: a validade vem primeiro -->
+  <section id="tela-inicio" class="tela" hidden>
+    <div class="inicio-fundo" id="fundo-1" aria-hidden="true"></div>
+    <div class="inicio-fundo" id="fundo-2" aria-hidden="true"></div>
+    <div class="capa-sombra" aria-hidden="true"></div>
+    <div class="inicio-conteudo">
+      <img class="logo logo-inicio" src="../img/logo-branca.png" alt="InFoccus fotografia" width="846" height="280">
+      <div class="prazo-bloco" id="validade-bloco">
+        <p class="prazo-rotulo">Baixe suas fotos até</p>
+        <p class="prazo-data" id="validade-data"></p>
+        <p class="prazo-faltam" id="validade-faltam"></p>
+      </div>
+      <div class="capa-pe">
+        <p class="capa-trabalho" id="capa-trabalho"></p>
+        <h1 class="capa-nome" id="capa-nome"></h1>
+        <p class="capa-conta" id="capa-conta"></p>
+        <button class="botao botao-claro" id="btn-ver">Ver as fotos</button>
+        <button class="botao capa-baixar" id="btn-capa-todas">Baixar todas</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Galeria -->
+  <section id="tela-galeria" class="tela" hidden>
+    <header class="topo">
+      <div class="topo-linha">
+        <button class="logo-botao" id="btn-inicio" aria-label="Voltar ao início"><img src="../img/logo-caramelo.png" alt="InFoccus" width="846" height="280"></button>
+        <span class="pilula-prazo" id="pilula"></span>
+        <select class="ir-pasta" id="ir-pasta" aria-label="Ir para a pasta" hidden></select>
+      </div>
+      <p class="galeria-ajuda">Toque na foto para ver grande. Toque no círculo para escolher várias.</p>
+    </header>
+    <main><div class="grade" id="grade"></div></main>
+    <footer class="barra">
+      <div class="barra-info">
+        <p class="barra-produto" id="barra-titulo"></p>
+        <div class="progresso" id="barra-progresso" hidden><span></span></div>
+        <p class="barra-detalhe" id="barra-detalhe"></p>
+      </div>
+      <button class="botao botao-linha" id="btn-limpar" hidden>Limpar</button>
+      <button class="botao" id="btn-baixar">Baixar todas</button>
+    </footer>
+  </section>
+
+  <!-- Foto ampliada -->
+  <div class="lightbox" id="lightbox" hidden role="dialog" aria-modal="true" aria-label="Foto ampliada">
+    <div class="lb-topo">
+      <span id="lb-numero"></span>
+      <button class="lb-fechar" id="lb-fechar" aria-label="Fechar">✕</button>
+    </div>
+    <div class="lb-palco" id="lb-palco">
+      <button class="lb-seta lb-ant" id="lb-ant" aria-label="Foto anterior">‹</button>
+      <img id="lb-img" alt="">
+      <button class="lb-seta lb-prox" id="lb-prox" aria-label="Próxima foto">›</button>
+    </div>
+    <div class="lb-acoes">
+      <button class="lb-acao" id="lb-escolher"></button>
+      <button class="lb-acao lb-baixar" id="lb-baixar"></button>
+    </div>
+  </div>
+
+  <!-- Painel de download -->
+  <div class="cortina" id="painel" hidden>
+    <div class="painel" role="dialog" aria-modal="true" aria-labelledby="painel-titulo">
+      <button class="painel-fechar" id="painel-fechar" aria-label="Fechar">✕</button>
+      <h2 class="titulo" id="painel-titulo"></h2>
+      <p class="painel-texto" id="painel-texto"></p>
+      <div id="painel-andamento" hidden>
+        <div class="progresso progresso-grande"><span id="painel-barra"></span></div>
+        <p class="painel-numeros" id="painel-numeros" aria-live="off"></p>
+      </div>
+      <ol class="partes" id="painel-partes" hidden></ol>
+      <div class="painel-botoes" id="painel-botoes"></div>
+      <p class="painel-dica" id="painel-dica"></p>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="../js/config.js?v=12"></script>
+  <script src="baixador.js?v=1"></script>
+  <script src="entrega.js?v=1"></script>
+</body>
+</html>

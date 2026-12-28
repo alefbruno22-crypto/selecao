@@ -1,0 +1,70 @@
+/* Entrega de fotos — complementa ../css/style.css */
+
+:root { --cor-ativa: var(--ok); }
+button:focus-visible, a:focus-visible, select:focus-visible { outline: 3px solid var(--caramelo); outline-offset: 2px; }
+
+.aviso-botoes { display: grid; gap: 10px; justify-content: center; margin-top: 12px; }
+#tela-carregando { justify-items: center; }
+#tela-carregando .titulo { margin: 18px 0 0; }
+#aviso-texto { max-width: 42ch; margin: 6px 0 0; }
+
+/* Capa: aqui a festa aparece em cor; só o topo e o pé escurecem para o texto */
+#tela-inicio .inicio-fundo { filter: none; background-position: center 30%; }
+.capa-sombra {
+  position: absolute; inset: 0;
+  background: linear-gradient(to bottom, rgba(20,16,13,.62) 0, rgba(20,16,13,.12) 38%, rgba(20,16,13,.3) 52%, rgba(20,16,13,.9) 100%);
+}
+#tela-inicio .prazo-bloco { align-self: flex-start; padding: 16px 20px; margin-top: 0; background: rgba(20,16,13,.55); }
+#tela-inicio .prazo-data { font-size: clamp(28px, 7.5vw, 38px); }
+.capa-pe { margin-top: auto; display: grid; gap: 10px; }
+.capa-trabalho { margin: 0; font-size: 15px; color: rgba(255,255,255,.88); animation: sobe .7s ease both .2s; }
+.capa-nome { margin: 0; font: 500 clamp(46px, 14vw, 76px)/.95 var(--serifa); text-wrap: balance; overflow-wrap: anywhere; animation: sobe .7s ease both .3s; }
+.capa-conta { margin: 0 0 10px; color: rgba(255,255,255,.88); font-variant-numeric: tabular-nums; animation: sobe .7s ease both .4s; }
+.capa-pe .botao { min-height: 54px; font-size: 16px; animation: sobe .7s ease both .5s; }
+.capa-baixar { background: transparent; box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.65); }
+@media (min-width: 900px) {
+  #tela-inicio .inicio-conteudo { max-width: 1240px; padding: 40px 56px 56px; }
+  .capa-pe { grid-template-columns: auto auto 1fr; }
+  .capa-pe p, .capa-pe h1 { grid-column: 1 / -1; }
+}
+
+/* Galeria */
+.pilula-prazo { white-space: nowrap; flex: none; }
+.galeria-ajuda { margin: 8px 0 0; font-size: 13px; color: var(--tinta-2); }
+.secao { flex-wrap: wrap; }
+.secao::after { min-width: 12px; }
+.secao .botao-mini { order: 2; font-weight: 500; min-height: 34px; padding: 4px 14px; letter-spacing: 0; }
+.foto .num { right: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.foto.baixada .num::before { content: '✓ '; }
+.foto { scroll-margin-top: 110px; }
+.barra .botao-linha { padding: 0 14px; }
+@media (min-width: 1000px) { .barra { padding-left: 24px; padding-right: 24px; } }
+
+.lb-acao.on { --c: var(--ok); }
+.lb-baixar { background: #fff; color: var(--tinta); border-color: #fff; }
+
+/* Painel de download */
+.cortina {
+  position: fixed; inset: 0; z-index: 70; display: grid; place-items: end center;
+  background: rgba(20,16,13,.55); padding: 0;
+}
+.painel {
+  position: relative; width: 100%; max-width: 520px; max-height: 92vh; max-height: 92dvh; overflow-y: auto;
+  background: var(--papel); border-radius: 20px 20px 0 0;
+  padding: 26px 22px calc(24px + var(--seguro-baixo));
+  animation: sobe .3s ease both;
+}
+@media (min-width: 640px) { .cortina { place-items: center; padding: 24px; } .painel { border-radius: 20px; padding: 32px; } }
+.painel .titulo { margin: 0 40px 10px 0; font-size: 32px; }
+.painel-fechar { position: absolute; right: 10px; top: 14px; width: 46px; height: 46px; border: 0; background: none; font-size: 20px; color: var(--tinta-2); }
+.painel-texto { margin: 0 0 16px; color: var(--tinta-2); white-space: pre-line; }
+.painel-texto:empty, .painel-dica:empty { display: none; }
+.progresso-grande { height: 10px; }
+.painel-numeros { margin: 8px 0 16px; font-size: 14px; color: var(--tinta-2); font-variant-numeric: tabular-nums; white-space: pre-line; }
+.partes { list-style: none; margin: 0 0 16px; padding: 0; border-top: 1px solid var(--linha); max-height: 34vh; overflow-y: auto; }
+.partes li { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 2px; border-bottom: 1px solid var(--linha); font-size: 14px; }
+.partes li span:first-child { flex: 1; font-variant-numeric: tabular-nums; }
+.partes .feita { color: var(--ok); font-weight: 600; }
+.partes .falhou { color: var(--alerta); font-weight: 600; }
+.painel-botoes { display: grid; gap: 10px; }
+.painel-dica { margin: 14px 0 0; font-size: 13px; color: var(--tinta-2); }
