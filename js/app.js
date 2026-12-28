@@ -60,6 +60,138 @@
   function urlGrande(id) { return EH_DEMO ? DEMO.grande(id) : 'https://lh3.googleusercontent.com/d/' + id + '=w1600'; }
   function urlReserva(id, w) { return 'https://drive.google.com/thumbnail?id=' + id + '&sz=w' + w; }
 
+  /* ───────────── galeria protegida ─────────────
+     As prévias não têm endereço público: vêm do servidor (a=f), poucas por vez, e são
+     desenhadas em <canvas> já com a marca d'água. Nada disso impede uma foto da tela com
+     outro aparelho; por isso a prévia é pequena e leva o nome do cliente por cima. */
+  const cofre = { ok: new Map(), espera: new Map(), fila: [], ativos: 0 };
+
+  function pedirFoto(i, urgente) {
+    if (cofre.ok.has(i)) return Promise.resolve(cofre.ok.get(i));
+    let p = cofre.espera.get(i);
+    if (!p) {
+      p = {};
+      p.promessa = new Promise((res, rej) => { p.res = res; p.rej = rej; });
+      p.promessa.catch(() => {});
+      p.tentativas = 0;
+      cofre.espera.set(i, p);
+      cofre.fila.push(i);
+    }
+    if (urgente) {
+      const k = cofre.fila.indexOf(i);
+      if (k > 0) { cofre.fila.splice(k, 1); cofre.fila.unshift(i); }
+    }
+    setTimeout(buscarFotos, 40);
+    return p.promessa;
+  }
+  async function buscarFotos() {
+    if (cofre.ativos >= 4 || !cofre.fila.length) return;
+    const lote = cofre.fila.splice(0, 4);
+    cofre.ativos++;
+    const veio = new Map();
+    try {
+      if (EH_DEMO) lote.forEach((i) => veio.set(i, DEMO.grande(S.d.fotos[i][1])));
+      else {
+        const r = await (await fetch(CFG.API_URL + '?a=f&t=' + encodeURIComponent(T) + '&i=' + lote.join(','))).json();
+        (r.fotos || []).forEach((x) => veio.set(x[0], x[1]));
+      }
+    } catch (e) { /* tenta de novo abaixo */ }
+    lote.forEach((i) => {
+      const p = cofre.espera.get(i);
+      if (veio.has(i)) { cofre.ok.set(i, veio.get(i)); cofre.espera.delete(i); p.res(veio.get(i)); }
+      else if (++p.tentativas < 4) setTimeout(() => { cofre.fila.push(i); buscarFotos(); }, 1200 * p.tentativas);
+      else { cofre.espera.delete(i); p.rej(new Error('foto')); }
+    });
+    cofre.ativos--;
+    buscarFotos();
+    if (cofre.fila.length) buscarFotos();
+  }
+  function carregarImagem(src) {
+    return new Promise((res, rej) => { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => res(im); im.onerror = rej; im.src = src; });
+  }
+  function marcaDagua(ctx, w, h) {
+    const texto = S.d.cliente + '  ·  InFoccus';
+    const corpo = Math.max(13, Math.round(Math.min(w, h) / 17));
+    ctx.save();
+    ctx.translate(w / 2, h / 2);
+    ctx.rotate(-Math.PI / 7);
+    ctx.font = '600 ' + corpo + 'px Inter, Arial, sans-serif';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = 'rgba(255,255,255,.34)';
+    ctx.strokeStyle = 'rgba(0,0,0,.16)';
+    ctx.lineWidth = Math.max(1, corpo / 14);
+    const passoX = ctx.measureText(texto).width + corpo * 2.5, passoY = corpo * 4.2, raio = Math.hypot(w, h) / 2;
+    let linha = 0;
+    for (let y = -raio; y < raio; y += passoY, linha++) {
+      for (let x = -raio - (linha % 2 ? passoX / 2 : 0); x < raio; x += passoX) { ctx.strokeText(texto, x, y); ctx.fillText(texto, x, y); }
+    }
+    ctx.restore();
+  }
+  // prévia feita pelo gerar-previas.ps1 já vem com a marca gravada: não desenha por cima de novo
+  const jaMarcada = (src) => {
+    try { return src.startsWith('data:') && atob(src.slice(src.indexOf(',') + 1, src.indexOf(',') + 2001)).includes('INFOCCUS-MARCA'); } catch (e) { return false; }
+  };
+  // quadrado = miniatura recortada no centro; senão, a prévia inteira
+  async function pintar(canvas, i, quadrado, urgente) {
+    canvas.dataset.foto = i;
+    let im, src;
+    try { src = await pedirFoto(i, urgente); im = await carregarImagem(src); } catch (e) { return false; }
+    if (canvas.dataset.foto !== String(i)) return false; // já trocou de foto
+    const iw = im.naturalWidth, ih = im.naturalHeight;
+    let w, h, sx = 0, sy = 0, sw = iw, sh = ih;
+    if (quadrado) { w = h = 360; sw = sh = Math.min(iw, ih); sx = (iw - sw) / 2; sy = (ih - sh) / 2; }
+    else { const k = Math.min(1, 1000 / Math.max(iw, ih)); w = Math.round(iw * k); h = Math.round(ih * k); }
+    canvas.width = w; canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(im, sx, sy, sw, sh, 0, 0, w, h);
+    if (!jaMarcada(src)) marcaDagua(ctx, w, h);
+    return true;
+  }
+  // fundo da tela inicial: também sai com a marca d'água; sem ela, não mostra foto nenhuma
+  async function fundoMarcado(i) {
+    const c = document.createElement('canvas');
+    if (!(await pintar(c, i, false, true))) throw new Error('foto');
+    return c.toDataURL('image/jpeg', .8);
+  }
+  // só busca a foto quando ela chega perto da tela
+  let vigia = null;
+  function fotoPequena(i) {
+    if (!S.d.protegida) return null;
+    const c = el('canvas', { role: 'img', 'aria-label': 'Foto ' + numeroFoto(i), 'data-foto': i });
+    if (!vigia) {
+      vigia = new IntersectionObserver((lista) => lista.forEach((x) => {
+        if (!x.isIntersecting) return;
+        vigia.unobserve(x.target);
+        pintar(x.target, Number(x.target.dataset.foto), true);
+      }), { rootMargin: '500px' });
+    }
+    vigia.observe(c);
+    return c;
+  }
+  function ligarProtecao() {
+    document.body.classList.add('protegida');
+    const escudo = $('escudo');
+    const cobrir = () => { escudo.hidden = false; };
+    const abrir = () => { escudo.hidden = true; };
+    const naoCampo = (ev) => { if (!ev.target.closest || !ev.target.closest('input')) ev.preventDefault(); };
+    ['contextmenu', 'dragstart', 'selectstart', 'copy'].forEach((n) => document.addEventListener(n, naoCampo));
+    window.addEventListener('blur', cobrir);
+    window.addEventListener('focus', abrir);
+    window.addEventListener('beforeprint', cobrir);
+    window.addEventListener('afterprint', abrir);
+    document.addEventListener('visibilitychange', () => (document.hidden ? cobrir() : abrir()));
+    escudo.addEventListener('click', abrir);
+    const limparCopia = () => { try { navigator.clipboard.writeText('Fotos protegidas — InFoccus').catch(() => {}); } catch (e) { /* sem permissão */ } };
+    document.addEventListener('keydown', (ev) => {
+      const k = String(ev.key).toLowerCase();
+      if (k === 'printscreen' || (ev.metaKey && ev.shiftKey)) { cobrir(); limparCopia(); setTimeout(abrir, 2500); }
+      if ((ev.ctrlKey || ev.metaKey) && ['s', 'p', 'u'].includes(k)) { ev.preventDefault(); toast('Estas fotos são protegidas.'); }
+    }, true);
+    document.addEventListener('keyup', (ev) => {
+      if (ev.key === 'PrintScreen') { cobrir(); limparCopia(); setTimeout(abrir, 2500); toast('Estas fotos são protegidas.'); }
+    }, true);
+  }
+
   function dataLonga(ms) {
     return new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: TZ }).format(ms);
   }
@@ -147,6 +279,7 @@
     S.ativo = prod(ativoSalvo) ? ativoSalvo : d.produtos[0].i;
 
     document.title = 'Escolha suas fotos · ' + d.cliente;
+    if (d.protegida) ligarProtecao();
     montarInicio();
     montarGaleria();
 
@@ -188,6 +321,7 @@
       d.produtos.slice(1).map((p) => p.nome).join(', ') + ') lá em cima para escolher as fotos dele.');
     passos.push('Pode escolher menos fotos que o pacote' + (d.produtos.some((p) => p.preco > 0) ? '; passar do pacote tem custo por foto extra.' : '.'));
     passos.push('Quem tiver este link também pode escolher e desmarcar — combinem entre vocês.');
+    if (d.protegida) passos.push('Estas são prévias protegidas, com o nome de vocês por cima. As fotos finais vão sem essa marca.');
     const ol = $('inicio-passos');
     ol.textContent = '';
     passos.forEach((t) => ol.appendChild(el('li', { text: t })));
@@ -211,8 +345,12 @@
       do { i = Math.floor(Math.random() * fotos.length); } while (i === ultima);
       return (ultima = i);
     };
-    const trocar = () => {
-      if ($('tela-inicio').hidden) return; // só troca enquanto a tela inicial está aberta
+    const trocar = async (primeira) => {
+      // só troca enquanto a tela inicial está aberta (a 1ª é pedida antes de a tela aparecer)
+      if (primeira !== true && $('tela-inicio').hidden) return;
+      const qual = sortear();
+      let src;
+      try { src = S.d.protegida ? await fundoMarcado(qual) : urlGrande(fotos[qual][1]); } catch (e) { return; }
       const img = new Image();
       img.onload = () => {
         const nova = camadas[vez], velha = camadas[1 - vez];
@@ -223,10 +361,11 @@
         velha.classList.remove('pronto');
         vez = 1 - vez;
       };
-      img.src = urlGrande(fotos[sortear()][1]);
+      img.src = src;
     };
-    trocar();
-    if (!reduzir && fotos.length > 1) setInterval(trocar, 6500);
+    trocar(true);
+    clearInterval(S.fundoTimer); // voltar ao início não pode somar mais um relógio
+    if (!reduzir && fotos.length > 1) S.fundoTimer = setInterval(trocar, 6500);
   }
 
   /* ───────────── galeria ───────────── */
@@ -276,7 +415,7 @@
       }
       const num = numeroFoto(i);
       const fig = el('figure', { class: 'foto', 'data-i': i }, [
-        el('img', { loading: 'lazy', decoding: 'async', alt: 'Foto ' + num, src: urlThumb(f[1]) }),
+        fotoPequena(i) || el('img', { loading: 'lazy', decoding: 'async', alt: 'Foto ' + num, src: urlThumb(f[1]) }),
         el('span', { class: 'num', text: num }),
         el('span', { class: 'marcas' }),
         S.somenteLeitura ? null : el('button', { class: 'check', 'aria-label': 'Escolher foto ' + num, 'aria-pressed': 'false' }),
@@ -557,6 +696,23 @@
   }
   function desenharLb() {
     const i = S.lb;
+    const pos = S.visiveis.indexOf(i);
+    const prox = S.visiveis[pos + 1];
+    if (S.d.protegida) {
+      const c = $('lb-canvas');
+      $('lb-img').hidden = true;
+      c.hidden = false;
+      c.classList.remove('pronta');
+      c.width = c.height = 1; // apaga a foto anterior enquanto a nova chega
+      pintar(c, i, false, true).then((ok) => { if (ok) c.classList.add('pronta'); });
+      if (prox != null) pedirFoto(prox);
+    } else desenharLbAberta(i, prox);
+    $('lb-numero').textContent = 'Foto ' + numeroFoto(i) + (pos >= 0 ? '  ·  ' + (pos + 1) + ' de ' + S.visiveis.length : '');
+    $('lb-ant').disabled = pos <= 0;
+    $('lb-prox').disabled = pos < 0 || pos >= S.visiveis.length - 1;
+    desenharAcoesLb();
+  }
+  function desenharLbAberta(i, prox) {
     const id = S.d.fotos[i][1];
     const img = $('lb-img');
     img.classList.remove('pronta');
@@ -567,14 +723,8 @@
     grande.onload = () => { if (S.lb === i) { img.src = grande.src; img.classList.add('pronta'); } };
     grande.onerror = () => { if (!EH_DEMO && S.lb === i) { img.src = urlReserva(id, 1600); } };
     grande.src = urlGrande(id);
-    const pos = S.visiveis.indexOf(i);
-    $('lb-numero').textContent = 'Foto ' + numeroFoto(i) + (pos >= 0 ? '  ·  ' + (pos + 1) + ' de ' + S.visiveis.length : '');
-    $('lb-ant').disabled = pos <= 0;
-    $('lb-prox').disabled = pos < 0 || pos >= S.visiveis.length - 1;
     // pré-carrega a próxima
-    const prox = S.visiveis[pos + 1];
     if (prox != null) { const p = new Image(); p.src = urlGrande(S.d.fotos[prox][1]); }
-    desenharAcoesLb();
   }
   function desenharAcoesLb() {
     const box = $('lb-acoes');
@@ -611,7 +761,7 @@
     const mini = el('div', { class: 'mini-grade' });
     idxs.forEach((i) => {
       const f = el('figure', null, [
-        el('img', { loading: 'lazy', alt: 'Foto ' + numeroFoto(i), src: urlThumb(S.d.fotos[i][1]) }),
+        fotoPequena(i) || el('img', { loading: 'lazy', alt: 'Foto ' + numeroFoto(i), src: urlThumb(S.d.fotos[i][1]) }),
         el('span', { text: numeroFoto(i) }),
       ]);
       mini.appendChild(f);

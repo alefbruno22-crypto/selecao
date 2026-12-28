@@ -25,6 +25,11 @@
       fotos: fotos(1200, 'Casamento-Ana-Joao'),
       secoes: [{ n: 'Making Off', i: 0 }, { n: 'Cerimônia', i: 300 }, { n: 'Recepção', i: 700 }],
     }),
+    'demo-protegida': Object.assign({}, base, {
+      cliente: 'Bia & Caio', trabalho: 'Ensaio', prazo: Date.now() + 12 * dia, protegida: true,
+      produtos: [{ i: 0, nome: 'Ensaio — fotos editadas', tipo: 'Ensaio', limite: 15, preco: 30, info: 'Fotos que você tem direito no seu pacote' }],
+      fotos: fotos(60, 'PreWedding'),
+    }),
     'demo-ensaio': Object.assign({}, base, {
       cliente: 'Mariana Souza', trabalho: 'Ensaio', prazo: Date.now() + 2 * dia,
       produtos: [{ i: 0, nome: 'Ensaio — fotos editadas', tipo: 'Ensaio', limite: 15, preco: 30, info: 'Fotos que você tem direito no seu pacote' }],
