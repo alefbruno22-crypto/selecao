@@ -177,29 +177,48 @@
     marcarBaixadas();
     atualizar();
   }
-  // cada foto cresce até o tamanho normal na primeira vez que entra na tela
+  // cada foto cresce até o tamanho normal sempre que entra na tela, descendo ou subindo
   function ligarZoom() {
     if (!('IntersectionObserver' in window) || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const esperando = new WeakMap(); // foto → timer de quem entrou na tela antes de a imagem chegar
     const surgir = (fig, atraso) => {
       if (!fig.classList.contains('espera')) return;
       fig.style.animationDelay = atraso + 'ms';
       fig.classList.replace('espera', 'surge');
-      fig.addEventListener('animationend', (ev) => {
-        if (ev.animationName !== 'surge') return;
-        fig.classList.remove('surge');
-        fig.style.animationDelay = '';
-      });
     };
+    const entrar = (fig, atraso) => {
+      const img = fig.querySelector('img');
+      if (img.complete) return surgir(fig, atraso);
+      // espera a foto chegar para o zoom não acontecer num quadrado vazio; internet lenta não segura além de 1,5 s
+      const vai = () => { if (esperando.has(fig)) { sair(fig); surgir(fig, 0); } };
+      esperando.set(fig, setTimeout(vai, 1500));
+      img.addEventListener('load', vai, { once: true });
+    };
+    const sair = (fig) => {
+      clearTimeout(esperando.get(fig));
+      esperando.delete(fig);
+      fig.classList.remove('surge');
+      fig.classList.add('espera');
+    };
+    // entra com 20% à mostra e só sai quando some por completo: a folga evita piscar na beirada,
+    // porque o próprio zoom muda o tamanho da foto
     const vigia = new IntersectionObserver((lista) => {
-      lista.filter((x) => x.isIntersecting).forEach((x, k) => {
-        const fig = x.target, img = fig.querySelector('img'), atraso = Math.min(k * 60, 420);
-        vigia.unobserve(fig);
-        if (img.complete) return surgir(fig, atraso);
-        // espera a foto chegar para o zoom não acontecer num quadrado vazio; internet lenta não segura além de 1,5 s
-        img.addEventListener('load', () => surgir(fig, atraso), { once: true });
-        setTimeout(() => surgir(fig, 0), 1500);
+      const entram = [];
+      lista.forEach((x) => {
+        if (!x.isIntersecting) sair(x.target);
+        else if (x.intersectionRatio >= 0.2 && x.target.classList.contains('espera') && !esperando.has(x.target)) entram.push(x);
       });
-    }, { rootMargin: '0px 0px -4% 0px' });
+      if (!entram.length) return;
+      // subindo, a fileira de baixo aparece primeiro
+      const subindo = entram[0].boundingClientRect.top < innerHeight / 3 && scrollY < ultimaRolagem;
+      entram.sort((a, b) => (a.boundingClientRect.top - b.boundingClientRect.top) * (subindo ? -1 : 1) || a.boundingClientRect.left - b.boundingClientRect.left);
+      entram.forEach((x, k) => entrar(x.target, Math.min(k * 60, 420)));
+    }, { rootMargin: '-60px 0px -60px 0px', threshold: [0, 0.2] }); // desconta o topo e a barra de baixo
+    let ultimaRolagem = 0, agora = 0;
+    addEventListener('scroll', () => { ultimaRolagem = agora; agora = scrollY; }, { passive: true });
+    $('grade').addEventListener('animationend', (ev) => {
+      if (ev.animationName === 'surge') ev.target.classList.remove('surge');
+    });
     S.tiles.forEach((fig) => { fig.classList.add('espera'); vigia.observe(fig); });
   }
   function marcarBaixadas() { S.fotos.forEach((f) => S.tiles[f.i].classList.toggle('baixada', S.baixadas.has(f.id))); }
