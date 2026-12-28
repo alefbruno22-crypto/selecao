@@ -279,7 +279,11 @@
     S.ativo = prod(ativoSalvo) ? ativoSalvo : d.produtos[0].i;
 
     document.title = 'Escolha suas fotos · ' + d.cliente;
-    if (d.protegida) ligarProtecao();
+    if (d.protegida) {
+      ligarProtecao();
+      // adianta as primeiras fotos enquanto a pessoa lê a tela inicial
+      for (let i = 0; i < Math.min(24, d.fotos.length); i++) pedirFoto(i);
+    }
     montarInicio();
     montarGaleria();
 
