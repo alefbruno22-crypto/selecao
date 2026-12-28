@@ -172,9 +172,35 @@
       ir.appendChild(el('option', { value: k, text: s.nome }));
     });
     grade.appendChild(pedaco);
+    ligarZoom();
     ir.hidden = S.secoes.length < 2;
     marcarBaixadas();
     atualizar();
+  }
+  // cada foto cresce até o tamanho normal na primeira vez que entra na tela
+  function ligarZoom() {
+    if (!('IntersectionObserver' in window) || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const surgir = (fig, atraso) => {
+      if (!fig.classList.contains('espera')) return;
+      fig.style.animationDelay = atraso + 'ms';
+      fig.classList.replace('espera', 'surge');
+      fig.addEventListener('animationend', (ev) => {
+        if (ev.animationName !== 'surge') return;
+        fig.classList.remove('surge');
+        fig.style.animationDelay = '';
+      });
+    };
+    const vigia = new IntersectionObserver((lista) => {
+      lista.filter((x) => x.isIntersecting).forEach((x, k) => {
+        const fig = x.target, img = fig.querySelector('img'), atraso = Math.min(k * 60, 420);
+        vigia.unobserve(fig);
+        if (img.complete) return surgir(fig, atraso);
+        // espera a foto chegar para o zoom não acontecer num quadrado vazio; internet lenta não segura além de 1,5 s
+        img.addEventListener('load', () => surgir(fig, atraso), { once: true });
+        setTimeout(() => surgir(fig, 0), 1500);
+      });
+    }, { rootMargin: '0px 0px -4% 0px' });
+    S.tiles.forEach((fig) => { fig.classList.add('espera'); vigia.observe(fig); });
   }
   function marcarBaixadas() { S.fotos.forEach((f) => S.tiles[f.i].classList.toggle('baixada', S.baixadas.has(f.id))); }
 

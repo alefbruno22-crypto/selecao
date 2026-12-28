@@ -37,6 +37,10 @@ button:focus-visible, a:focus-visible, select:focus-visible { outline: 3px solid
 .foto .num { right: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .foto.baixada .num::before { content: '✓ '; }
 .foto { scroll-margin-top: 110px; }
+/* zoom ao aparecer (ligado pelo entrega.js) */
+.foto.espera { opacity: 0; }
+.foto.surge { animation: surge .65s cubic-bezier(.2,.8,.25,1) backwards; }
+@keyframes surge { from { opacity: 0; transform: scale(.68); } to { opacity: 1; transform: none; } }
 .barra .botao-linha { padding: 0 14px; }
 @media (min-width: 1000px) { .barra { padding-left: 24px; padding-right: 24px; } }
 
