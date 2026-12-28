@@ -69,7 +69,7 @@ button:focus-visible, a:focus-visible, select:focus-visible { outline: 3px solid
 .partes li { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 2px; border-bottom: 1px solid var(--linha); font-size: 14px; }
 .partes li span:first-child { flex: 1; font-variant-numeric: tabular-nums; }
 .partes .feita { color: var(--ok); font-weight: 600; }
-.partes .falhou { color: var(--alerta); font-weight: 600; }
+.partes .falhou, .partes .incompleta { color: var(--alerta); font-weight: 600; }
 .painel-botoes { display: grid; gap: 10px; }
 .painel-dica { margin: 14px 0 0; font-size: 13px; color: var(--tinta-2); }
 

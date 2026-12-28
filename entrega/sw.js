@@ -8,7 +8,7 @@ self.addEventListener('activate', (ev) => ev.waitUntil(self.clients.claim()));
 self.addEventListener('message', (ev) => {
   const m = ev.data || {};
   if (m.tipo !== 'novo' || !ev.ports[0]) return; // 'vivo' só mantém o serviço acordado
-  pedidos.set(m.id, { nome: String(m.nome), tamanho: Number(m.tamanho), porta: ev.ports[0] });
+  pedidos.set(m.id, { nome: String(m.nome), porta: ev.ports[0] });
   ev.ports[0].postMessage({ tipo: 'pronto' });
 });
 
@@ -35,10 +35,10 @@ self.addEventListener('fetch', (ev) => {
     },
     cancel() { p.porta.postMessage({ tipo: 'cancelou' }); },
   }, { highWaterMark: 0 });
+  // sem Content-Length: se uma foto não vier, o ZIP fecha certo, só menor
   ev.respondWith(new Response(corpo, {
     headers: {
       'Content-Type': 'application/zip',
-      'Content-Length': String(p.tamanho),
       'Content-Disposition': "attachment; filename*=UTF-8''" + encodeURIComponent(p.nome).replace(/['()*]/g, (c) => '%' + c.charCodeAt(0).toString(16)),
       'Cache-Control': 'no-store',
     },

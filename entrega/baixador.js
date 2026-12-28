@@ -92,25 +92,34 @@
     throw erro;
   }
 
-  // busca algumas ao mesmo tempo, mas entrega na ordem
-  async function* emOrdem(fotos, paralelo, sinal, aoAndar) {
+  // Busca algumas ao mesmo tempo, mas entrega na ordem. A foto que não veio sai como { foto, erro },
+  // para não derrubar as outras. Várias falhas seguidas = o Google parou de entregar: não insiste no resto.
+  const FALHAS_SEGUIDAS = 6;
+  async function* emOrdem(plano, fotos, paralelo, sinal, aoAndar) {
     const fila = [];
     let i = 0;
-    while (i < fotos.length || fila.length) {
-      while (i < fotos.length && fila.length < paralelo) {
-        const p = buscar(fotos[i++], sinal, aoAndar);
+    while (fila.length || (i < fotos.length && !plano.desistiu)) {
+      while (i < fotos.length && fila.length < paralelo && !plano.desistiu) {
+        const foto = fotos[i++];
+        const p = buscar(foto, sinal, aoAndar).catch((erro) => {
+          if (erro.name === 'AbortError') throw erro;
+          return { foto, erro };
+        });
         p.catch(() => {});
         fila.push(p);
       }
-      yield await fila.shift();
+      const r = await fila.shift();
+      plano.seguidas = r.erro ? (plano.seguidas || 0) + 1 : 0;
+      plano.desistiu = plano.seguidas >= FALHAS_SEGUIDAS;
+      yield r;
     }
+    while (i < fotos.length) yield { foto: fotos[i++], erro: new Error('não tentei') };
   }
 
   /* ───────────── ZIP sem compressão (JPEG não encolhe) ───────────── */
 
   const txt = new TextEncoder();
   const limpo = (s) => String(s).replace(/[<>:"/\\|?*\u0000-\u001f]/g, '-').replace(/[. ]+$/, '') || 'foto';
-  const tamanhoZip = (fotos) => fotos.reduce((n, f) => n + 76 + 2 * txt.encode(f.caminho).length + f.bytes, 22);
 
   function cabecalho(central, f, crc, onde, quando) {
     const nome = txt.encode(f.caminho);
@@ -129,17 +138,19 @@
     b.set(nome, p);
     return b;
   }
-  async function* montarZip(fotos, paralelo, sinal, aoAndar, aoTerminarFoto) {
+  async function* montarZip(vindas, aoEntrar) {
     const quando = new Date(), indice = [];
     let onde = 0;
-    for await (const r of emOrdem(fotos, paralelo, sinal, aoAndar)) {
+    for await (const r of vindas) {
+      if (r.erro) continue;
       const c = cabecalho(false, r.foto, r.crc, 0, quando);
       indice.push(cabecalho(true, r.foto, r.crc, onde, quando));
       onde += c.length + r.dados.length;
       yield c;
       yield r.dados;
-      aoTerminarFoto(r.foto);
+      aoEntrar(r.foto);
     }
+    if (!indice.length) throw new Error('nenhuma foto veio');
     const tam = indice.reduce((n, b) => n + b.length, 0);
     for (const b of indice) yield b;
     const fim = new Uint8Array(22), v = new DataView(fim.buffer);
@@ -156,8 +167,8 @@
     if (servico) return servico;
     if (SAFARI || !('serviceWorker' in navigator)) return null;
     try {
-      const reg = await navigator.serviceWorker.register('sw.js');
-      const sw = reg.active || reg.waiting || reg.installing;
+      const reg = await navigator.serviceWorker.register('sw.js?v=2');
+      const sw = reg.installing || reg.waiting || reg.active; // o mais novo
       if (sw.state !== 'activated') {
         await Promise.race([
           new Promise((ok) => sw.addEventListener('statechange', () => sw.state === 'activated' && ok())),
@@ -169,7 +180,7 @@
     return servico;
   }
 
-  function salvarPorServico(nome, tamanho, partes) {
+  function salvarPorServico(nome, partes) {
     return new Promise((ok, falha) => {
       const canal = new MessageChannel();
       const id = Math.random().toString(36).slice(2) + Date.now().toString(36);
@@ -194,7 +205,7 @@
           }
         }
       };
-      servico.active.postMessage({ tipo: 'novo', id, nome, tamanho }, [canal.port2]);
+      servico.active.postMessage({ tipo: 'novo', id, nome }, [canal.port2]);
     });
   }
 
@@ -246,14 +257,15 @@
   }
 
   /**
-   * Baixa a parte k do plano.
+   * Baixa a parte k do plano. Uma foto que falha não impede as outras.
    * op: { nome, sinal, aoAndar(bytes), aoTerminarFoto(foto), pedirToque(arquivos) → Promise }
    */
   async function baixarParte(plano, k, op) {
-    const fotos = plano.partes[k];
-    const paralelo = IOS || ANDROID ? 2 : 4;
+    const vindas = emOrdem(plano, plano.partes[k], IOS || ANDROID ? 2 : 4, op.sinal, op.aoAndar);
+    const boas = [];
     if (plano.modo === 'arquivos') {
-      for await (const r of emOrdem(fotos, paralelo, op.sinal, op.aoAndar)) {
+      for await (const r of vindas) {
+        if (r.erro) continue;
         salvarBlob(r.foto.nome, new Blob([r.dados], { type: tipo(r.foto.nome) }));
         op.aoTerminarFoto(r.foto);
         await dormir(350); // o navegador ignora downloads colados um no outro
@@ -262,22 +274,25 @@
     }
     if (plano.modo === 'fotos') {
       const arquivos = [];
-      for await (const r of emOrdem(fotos, paralelo, op.sinal, op.aoAndar)) {
+      for await (const r of vindas) {
+        if (r.erro) continue;
         arquivos.push(new File([r.dados], r.foto.nome, { type: tipo(r.foto.nome) }));
+        boas.push(r.foto);
       }
+      if (!boas.length) return;
       await op.pedirToque(arquivos); // o iPhone só deixa salvar depois de um toque
-      fotos.forEach(op.aoTerminarFoto);
+      boas.forEach(op.aoTerminarFoto);
       return;
     }
-    // fotos do ZIP só contam como baixadas quando a parte inteira fecha
-    const partes = montarZip(fotos, paralelo, op.sinal, op.aoAndar, () => {});
-    if (plano.modo === 'zip') await salvarPorServico(op.nome, tamanhoZip(fotos), partes);
+    // fotos do ZIP só contam como baixadas quando o arquivo fecha
+    const partes = montarZip(vindas, (f) => boas.push(f));
+    if (plano.modo === 'zip') await salvarPorServico(op.nome, partes);
     else {
       const blobs = [];
       for await (const b of partes) blobs.push(new Blob([b]));
       salvarBlob(op.nome, new Blob(blobs, { type: 'application/zip' }));
     }
-    fotos.forEach(op.aoTerminarFoto);
+    boas.forEach(op.aoTerminarFoto);
   }
 
   window.Baixador = { planejar, baixarParte, limpo, IOS, ANDROID, CELULAR: IOS || ANDROID };

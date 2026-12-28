@@ -9,7 +9,7 @@
   const DIA = 86400000;
   const LS_BAIXADAS = 'ent_baixadas_' + T;
 
-  const S = { d: null, fotos: [], sel: new Set(), baixadas: new Set(), tiles: [], lb: -1, baixando: null, fundoTimer: null };
+  const S = { d: null, fotos: [], sel: new Set(), baixadas: new Set(), enviadas: new Set(), tiles: [], lb: -1, baixando: null, fundoTimer: null };
 
   /* ───────────── utilidades ───────────── */
 
@@ -373,8 +373,11 @@
   async function executar(plano) {
     const d = S.baixando = {
       plano, corta: new AbortController(), feitos: 0, prontas: 0, parte: 0, estado: plano.partes.map(() => 'espera'),
-      amostras: [], tocar: null, unica: plano.fotos.length === 1,
+      amostras: [], tocar: null, unica: plano.fotos.length === 1, vieram: new Set(),
     };
+    // só no ZIP gravado direto no disco e em um arquivo único dá para afirmar que salvou;
+    // nos outros, o navegador pode bloquear sem avisar: a pessoa confere no fim
+    d.certo = (d.unica && !(plano.retomada && S.enviadas.size)) || plano.modo === 'zip' || (plano.modo === 'zip-mem' && plano.partes.length === 1);
     if (d.unica) toast('Baixando a foto…');
     else abrirAndamento();
     const relogio = setInterval(() => desenharAndamento(d), 500);
@@ -383,73 +386,126 @@
     acordado();
     document.addEventListener('visibilitychange', acordado);
 
-    let erro = null;
-    for (let k = 0; k < plano.partes.length && !d.corta.signal.aborted; k++) {
+    for (let k = 0; k < plano.partes.length && !d.corta.signal.aborted && !plano.desistiu; k++) {
       d.parte = k;
       d.estado[k] = 'baixando';
-      const antes = d.feitos, prontasAntes = d.prontas;
+      const antes = d.feitos, daParte = [];
       try {
         await B.baixarParte(plano, k, {
           nome: nomeZip(plano, k),
           sinal: d.corta.signal,
           aoAndar: (b) => { d.feitos += b; },
-          aoTerminarFoto: (f) => { d.prontas++; S.baixadas.add(f.id); },
+          aoTerminarFoto: (f) => { d.prontas++; d.vieram.add(f.id); daParte.push(f.id); (d.certo ? S.baixadas : S.enviadas).add(f.id); },
           pedirToque: (arquivos) => pedirToque(d, arquivos),
         });
-        d.estado[k] = 'feita';
-        ls.set(LS_BAIXADAS, JSON.stringify([...S.baixadas]));
       } catch (e) {
         if (e.name === 'AbortError') {
-          d.estado[k] = 'falhou';
           if (!d.corta.signal.aborted) d.corta.abort(); // cancelado pelo próprio navegador
-          break;
-        }
-        console.error(e);
-        d.estado[k] = 'falhou';
-        erro = e;
-        // a foto que não veio não pode derrubar o resto: segue para a próxima parte
-        d.feitos = antes + soma(plano.partes[k]);
-        if (plano.modo !== 'arquivos') d.prontas = prontasAntes;
+        } else console.error(e);
       }
+      d.estado[k] = daParte.length === plano.partes[k].length ? 'feita' : daParte.length ? 'incompleta' : 'falhou';
+      // a foto que não veio não derruba o resto: segue para a próxima parte
+      if (!d.corta.signal.aborted) d.feitos = antes + soma(plano.partes[k]);
+      registrar(daParte, d.certo);
+      if (d.certo) guardarBaixadas();
     }
+    d.estado = d.estado.map((e) => (e === 'espera' ? 'falhou' : e));
     clearInterval(relogio);
     document.removeEventListener('visibilitychange', acordado);
     try { if (trava) trava.release(); } catch (e) { /* já solta */ }
-    ls.set(LS_BAIXADAS, JSON.stringify([...S.baixadas]));
     S.baixando = null;
     marcarBaixadas();
     atualizar();
-    terminar(d, erro);
+    terminar(d);
   }
 
-  function terminar(d, erro) {
-    if (d.prontas) fetch(CFG.API_URL, { method: 'POST', body: JSON.stringify({ a: 'baixou', t: T, n: d.prontas }) }).catch(() => {});
-    const faltou = d.plano.fotos.filter((f) => !S.baixadas.has(f.id));
-    if (d.corta.signal.aborted) { fecharPainel(); toast('Download cancelado.'); return; }
-    if (erro) {
+  const guardarBaixadas = () => ls.set(LS_BAIXADAS, JSON.stringify([...S.baixadas]));
+
+  // conta para a planilha quais fotos vieram (certo = salvas; senão, enviadas sem confirmação)
+  async function registrar(ids, certo) {
+    for (let k = 0; k < ids.length; k += 500) {
+      try {
+        await fetch(CFG.API_URL, { method: 'POST', keepalive: true, body: JSON.stringify({ a: 'baixou', t: T, ids: ids.slice(k, k + 500), c: certo ? 1 : 0 }) });
+      } catch (e) { /* a planilha é só informativa */ }
+    }
+  }
+
+  function terminar(d) {
+    const faltou = d.plano.fotos.filter((f) => !d.vieram.has(f.id));
+    if (d.corta.signal.aborted) {
+      if (!d.certo && d.prontas) return conferir(d.plano.modo, 'Download cancelado');
+      fecharPainel();
+      toast('Download cancelado.' + (d.prontas ? ' Já vieram ' + conta(d.prontas) + '.' : ''));
+      return;
+    }
+    if (faltou.length) {
+      const quais = faltou.length > 6 ? '' : (faltou.length === 1 ? 'Não veio a foto ' : 'Não vieram as fotos ') +
+        faltou.map(numero).join(', ').replace(/, ([^,]+)$/, ' e $1') + '. ';
       painel({
-        titulo: 'Faltou uma parte',
-        texto: 'Baixei ' + conta(d.prontas) + ' de ' + d.plano.fotos.length.toLocaleString('pt-BR') + '. ' + (erro.foto ? 'Não consegui baixar a foto ' + numero(erro.foto) + '. ' : '') +
-          'Pode ser a internet ou um limite temporário do Google. Tente de novo daqui a pouco: só vem o que faltou.',
-        partes: d.plano.partes.length > 1,
+        titulo: faltou.length === 1 ? 'Faltou 1 foto' : 'Faltaram ' + conta(faltou.length),
+        texto: (d.prontas ? 'Vieram ' + d.prontas.toLocaleString('pt-BR') + ' de ' + conta(d.plano.fotos.length) + '. ' : '') + quais +
+          'Pode ser a internet ou um limite temporário do Google.\n\n' +
+          (d.prontas ? (d.certo ? 'O que já veio está nos seus downloads. ' : 'As outras já foram para o seu ' + (B.CELULAR ? 'celular' : 'computador') + '. ') +
+            'Tente de novo daqui a pouco: só vem o que faltou.' : 'Tente de novo daqui a pouco.'),
+        partes: d.plano.partes.length > 1 && d.plano.modo.startsWith('zip'),
         botoes: [
-          { texto: 'Tentar de novo', acao: async () => executar(await B.planejar(faltou.length ? faltou : d.plano.fotos)) },
+          { texto: faltou.length === 1 ? 'Baixar a foto que faltou' : 'Baixar as ' + faltou.length.toLocaleString('pt-BR') + ' que faltaram', acao: async () => executar(Object.assign(await B.planejar(faltou), { retomada: true })) },
           { texto: 'Falar com a InFoccus', classe: 'botao-linha', href: linkWhats('Olá! Não consegui baixar algumas fotos: ' + location.href) },
         ],
       });
+      desenharPartes(d);
       return;
     }
-    if (d.unica) { fecharPainel(); toast(d.plano.modo === 'fotos' ? 'Foto pronta.' : 'Foto salva nos seus downloads.'); return; }
+    if (d.unica && d.plano.retomada && S.enviadas.size) return conferir(d.plano.modo, 'Confira suas fotos');
+    if (d.unica) { fecharPainel(); toast(d.plano.modo === 'fotos' ? 'Foto pronta.' : 'Foto enviada para a pasta Downloads.'); return; }
     S.sel.forEach((i) => escolher(i, false));
     atualizar();
-    const zip = d.plano.modo.startsWith('zip');
+    if (!d.certo) return conferir(d.plano.modo, 'Confira suas fotos');
     painel({
       titulo: 'Pronto!',
-      texto: conta(d.prontas) + (d.prontas === 1 ? ' baixada.' : ' baixadas.') + (zip
-        ? ' Procure na pasta Downloads. Para abrir, clique com o botão direito no arquivo ZIP e escolha "Extrair tudo" (no Mac, dois cliques).'
-        : d.plano.modo === 'arquivos' ? ' Elas estão na pasta Downloads, que também aparece na galeria do celular.' : ''),
+      texto: conta(d.prontas) + (d.prontas === 1 ? ' baixada.' : ' baixadas.') +
+        ' Procure na pasta Downloads. Para abrir, clique com o botão direito no arquivo ZIP e escolha "Extrair tudo" (no Mac, dois cliques).',
       dica: 'Guarde uma segunda cópia em um HD ou na nuvem.',
       botoes: [{ texto: 'Fechar', acao: fecharPainel }],
+    });
+  }
+
+  // o site não consegue ver se o celular salvou mesmo: quem confirma é a pessoa
+  function conferir(modo, titulo) {
+    const n = S.enviadas.size;
+    painel({
+      titulo,
+      texto: 'Enviei ' + conta(n) + ' para o seu ' + (B.CELULAR ? 'celular' : 'computador') + '. ' + (modo === 'fotos'
+        ? 'Abra o app Fotos e veja se ' + (n === 1 ? 'ela está' : 'todas estão') + ' lá.'
+        : modo === 'arquivos' ? 'Abra a galeria ou a pasta Downloads e veja se ' + (n === 1 ? 'ela chegou.' : 'todas chegaram.')
+          : 'Abra a pasta Downloads e veja se todos os arquivos ZIP chegaram.'),
+      dica: 'Só marco como baixadas depois que você confirmar.',
+      botoes: [
+        { texto: n === 1 ? 'Chegou' : 'Chegaram todas', acao: () => {
+          const ids = [...S.enviadas];
+          ids.forEach((id) => S.baixadas.add(id));
+          S.enviadas.clear();
+          guardarBaixadas();
+          marcarBaixadas();
+          registrar(ids, true);
+          fecharPainel();
+          toast('Que bom! Guarde também uma cópia no computador ou na nuvem.');
+        } },
+        { texto: 'Não chegaram', classe: 'botao-linha', acao: () => naoChegaram(modo) },
+      ],
+    });
+  }
+  function naoChegaram(modo) {
+    const fotos = S.fotos.filter((f) => S.enviadas.has(f.id));
+    painel({
+      titulo: 'Vamos tentar de novo',
+      texto: modo === 'fotos'
+        ? 'A cada grupo, toque em "Salvar no iPhone" e, na tela que abrir, em "Salvar imagens".'
+        : 'O navegador deve ter bloqueado. Quando ele perguntar se pode baixar vários arquivos, toque em "Permitir".\n\nSe ele não perguntar, abra uma foto por vez e use "Baixar esta".',
+      botoes: [
+        { texto: 'Baixar de novo (' + conta(fotos.length) + ')', acao: async () => { S.enviadas.clear(); executar(await B.planejar(fotos)); } },
+        { texto: 'Falar com a InFoccus', classe: 'botao-linha', href: linkWhats('Olá! As fotos não chegaram no meu aparelho: ' + location.href) },
+      ],
     });
   }
 
@@ -514,19 +570,18 @@
     $('barra-detalhe').textContent = feito;
     $('btn-limpar').hidden = true;
     $('btn-baixar').textContent = d.tocar ? 'Salvar' : 'Ver download';
-    const ol = $('painel-partes');
-    if (!ol.hidden) {
-      const nomes = { espera: 'na fila', baixando: 'baixando', feita: 'pronta ✓', falhou: 'não veio' };
-      const novo = d.estado.join();
-      if (ol.dataset.estado !== novo || ol.children.length !== d.estado.length) {
-        ol.dataset.estado = novo;
-        ol.textContent = '';
-        d.estado.forEach((e, k) => ol.appendChild(el('li', null, [
-          el('span', { text: 'Parte ' + (k + 1) + ' · ' + conta(d.plano.partes[k].length) + ' · ' + tamanho(soma(d.plano.partes[k])) }),
-          el('span', { class: e, text: nomes[e] }),
-        ])));
-      }
-    }
+    desenharPartes(d);
+  }
+  function desenharPartes(d) {
+    const ol = $('painel-partes'), novo = d.estado.join();
+    if (ol.hidden || (ol.dataset.estado === novo && ol.children.length === d.estado.length)) return;
+    const nomes = { espera: 'na fila', baixando: 'baixando', feita: 'pronta ✓', incompleta: 'faltou foto', falhou: 'não veio' };
+    ol.dataset.estado = novo;
+    ol.textContent = '';
+    d.estado.forEach((e, k) => ol.appendChild(el('li', null, [
+      el('span', { text: 'Parte ' + (k + 1) + ' · ' + conta(d.plano.partes[k].length) + ' · ' + tamanho(soma(d.plano.partes[k])) }),
+      el('span', { class: e, text: nomes[e] }),
+    ])));
   }
 
   /* ───────────── eventos ───────────── */
