@@ -126,14 +126,42 @@
     $('capa-conta').textContent = conta(S.fotos.length) + ' em alta resolução · ' + tamanho(soma(S.fotos));
     girarCapa();
   }
+  // Tela larga (computador): foto em pé perde quase tudo no corte, então a capa usa as horizontais.
+  // O tamanho das fotos não vem do servidor: olha miniaturas de até 40 sorteadas e libera na 1ª horizontal.
+  const telaLarga = () => window.innerWidth > window.innerHeight;
+  const horizontais = [];
+  let procura = null;
+  function procurarHorizontais() {
+    if (!procura) procura = new Promise((pronto) => {
+      const amostra = S.fotos.map((f) => f.i);
+      for (let k = amostra.length - 1; k > 0; k--) {
+        const r = Math.floor(Math.random() * (k + 1));
+        [amostra[k], amostra[r]] = [amostra[r], amostra[k]];
+      }
+      amostra.length = Math.min(amostra.length, 40);
+      let faltam = amostra.length;
+      const fim = () => { if (!--faltam) pronto(); };
+      amostra.forEach((i) => {
+        const mini = new Image();
+        mini.onload = () => { if (mini.naturalWidth > mini.naturalHeight) { horizontais.push(i); pronto(); } fim(); };
+        mini.onerror = fim;
+        mini.src = urlFoto(S.fotos[i].id, 64);
+      });
+      setTimeout(pronto, 4000); // internet lenta: não deixa a capa vazia
+    });
+    return procura;
+  }
   function girarCapa() {
     const camadas = [$('fundo-1'), $('fundo-2')];
     const parado = matchMedia('(prefers-reduced-motion: reduce)').matches;
     let vez = 0, ultima = -1;
-    const trocar = (primeira) => {
+    const trocar = async (primeira) => {
       if (primeira !== true && ($('tela-inicio').hidden || document.hidden)) return;
-      let i = 0;
-      if (S.fotos.length > 1) do { i = Math.floor(Math.random() * S.fotos.length); } while (i === ultima);
+      if (telaLarga()) await procurarHorizontais();
+      const lista = telaLarga() && horizontais.length ? horizontais : S.fotos.map((f) => f.i);
+      if (lista.length === 1 && lista[0] === ultima) return;
+      let i = lista[0];
+      if (lista.length > 1) do { i = lista[Math.floor(Math.random() * lista.length)]; } while (i === ultima);
       ultima = i;
       const img = new Image();
       img.onload = () => {
